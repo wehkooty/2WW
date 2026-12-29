@@ -1,0 +1,8 @@
+import { and,eq } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db";
+import { listings } from "@/db/schema";
+import { apiError,apiOk } from "@/lib/api";
+import { requireUser } from "@/lib/auth";
+const schema=z.object({action:z.enum(["sold","removed","edit"]),title:z.string().min(5).max(180).optional(),description:z.string().min(20).optional(),price:z.number().nonnegative().nullable().optional(),attrs:z.record(z.string(),z.union([z.string(),z.number(),z.boolean(),z.null()])).optional()});
+export async function PATCH(request:Request,{params}:{params:Promise<{id:string}>}){try{const user=await requireUser(),{id}=await params,input=schema.parse(await request.json());const [listing]=await db.select().from(listings).where(and(eq(listings.id,Number(id)),eq(listings.userId,user.id))).limit(1);if(!listing)return apiError("Объявление не найдено",404);if(input.action==="sold"){if(listing.status!=="active")return apiError("Проданным можно отметить только активное объявление");await db.update(listings).set({status:"sold",soldAt:new Date(),updatedAt:new Date()}).where(eq(listings.id,listing.id));}else if(input.action==="removed"){if(listing.status==="removed")return apiError("Объявление уже снято");await db.update(listings).set({status:"removed",removedAt:new Date(),removedReason:"Снято автором",updatedAt:new Date()}).where(eq(listings.id,listing.id));}else{await db.update(listings).set({title:input.title??listing.title,description:input.description??listing.description,priceByn:input.price===undefined?listing.priceByn:input.price==null?null:String(input.price),attrs:input.attrs??listing.attrs,updatedAt:new Date()}).where(eq(listings.id,listing.id));}return apiOk({ok:true});}catch(error){return apiError(error);}}

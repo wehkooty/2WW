@@ -1,0 +1,5 @@
+import Link from "next/link";
+import { ArrowUpRight,Baby,Bike,BriefcaseBusiness,Building2,CarFront,CircleDot,Handshake,House,PawPrint,Refrigerator,ShoppingBag,Smartphone,Store,Tractor,Wrench,type LucideIcon } from "lucide-react";
+import type { Category } from "@/db/schema";
+const icons:Record<string,LucideIcon>={Building2,CarFront,CircleDot,Wrench,Tractor,BriefcaseBusiness,Refrigerator,ShoppingBag,Smartphone,Handshake,House,Baby,PawPrint,Bike,Store};
+export default function CategoryGrid({categories,all}:{categories:Category[];all:Category[]}){return<div className="categories-grid">{categories.map((category)=>{const Icon=icons[category.icon??""]??ShoppingBag,count=all.filter((child)=>child.parentId===category.id).length;return<Link className="category-tile" href={`/c/${category.slug}`} key={category.id}><span className="cat-icon"><Icon size={21} strokeWidth={1.7}/></span><ArrowUpRight className="arrow" size={18}/><div><h3>{category.name}</h3><p>{count} {count===1?"раздел":"раздела"}</p></div></Link>})}</div>}

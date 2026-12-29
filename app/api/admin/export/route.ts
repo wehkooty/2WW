@@ -1,0 +1,6 @@
+import { desc } from "drizzle-orm";
+import { db } from "@/db";
+import { listings,payments,users } from "@/db/schema";
+import { requireAdmin } from "@/lib/auth";
+const quote=(value:unknown)=>`"${String(value??"").replaceAll('"','""')}"`;
+export async function GET(request:Request){try{await requireAdmin();const type=new URL(request.url).searchParams.get("type");let rows:Record<string,unknown>[]=[];if(type==="listings")rows=await db.select().from(listings).orderBy(desc(listings.createdAt));else if(type==="payments")rows=await db.select().from(payments).orderBy(desc(payments.createdAt));else if(type==="users")rows=(await db.select().from(users).orderBy(desc(users.createdAt))).map(({passwordHash:_,...user})=>user);else return Response.json({error:"Неизвестный тип отчёта"},{status:400});if(!rows.length)return new Response("Нет данных",{headers:{"content-type":"text/plain; charset=utf-8"}});const keys=Object.keys(rows[0]),csv="\ufeff"+[keys.join(","),...rows.map((row)=>keys.map((key)=>quote(typeof row[key]==="object"?JSON.stringify(row[key]):row[key])).join(","))].join("\n");return new Response(csv,{headers:{"content-type":"text/csv; charset=utf-8","content-disposition":`attachment; filename="2ww-${type}.csv"`}});}catch(error){return Response.json({error:error instanceof Error?error.message:"Ошибка"},{status:400});}}

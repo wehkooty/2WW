@@ -1,0 +1,6 @@
+import type { MetadataRoute } from "next";
+import { and,eq,gt } from "drizzle-orm";
+import { db } from "@/db";
+import { cities,listings,seoPages } from "@/db/schema";
+import { getTaxonomy } from "@/lib/data";
+export default async function sitemap():Promise<MetadataRoute.Sitemap>{const base=process.env.NEXT_PUBLIC_SITE_URL??"http://localhost:3000";try{const [{categories},towns,items,pages]=await Promise.all([getTaxonomy(),db.select().from(cities),db.select({slug:listings.slug,updatedAt:listings.updatedAt}).from(listings).where(eq(listings.status,"active")),db.select().from(seoPages).where(and(eq(seoPages.isActive,true),gt(seoPages.count,0)))]);return[{url:base,priority:1},{url:`${base}/market`,priority:.7},...categories.map((c)=>({url:`${base}/c/${c.slug}`,priority:c.parentId ? .8 : .7})),...towns.map((c)=>({url:`${base}/search?city_id=${c.id}`,priority:.3})),...items.filter((l)=>l.slug).map((l)=>({url:`${base}/listing/${l.slug}`,lastModified:l.updatedAt,priority:.8})),...pages.map((p)=>{const category=categories.find((c)=>c.id===p.categoryId);return{url:`${base}/c/${category?.slug}/filter/${p.filterSlug}`,lastModified:p.updatedAt,priority:Number(p.priority)}})];}catch(error){console.error("sitemap",error);return[{url:base}];}}

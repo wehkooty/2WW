@@ -1,0 +1,10 @@
+import { compare } from "bcryptjs";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db";
+import { adminAuditLog,users } from "@/db/schema";
+import { apiError,apiOk } from "@/lib/api";
+import { getSession } from "@/lib/auth";
+import { hasActiveBlock,hitRateLimit,requestIp } from "@/lib/rate-limits";
+const schema=z.object({email:z.string().email(),password:z.string(),captchaA:z.number().optional(),captchaB:z.number().optional(),captchaAnswer:z.number().optional()});
+export async function POST(request:Request){const ip=requestIp(request);try{if(await hasActiveBlock(ip))return apiError("Вход временно заблокирован на 30 минут",429);const input=schema.parse(await request.json());const rate=await hitRateLimit(`ip:${ip}`,"login");if(rate.count>4&&(input.captchaA==null||input.captchaB==null||input.captchaAnswer!==input.captchaA+input.captchaB))return apiError("Решите арифметический пример для продолжения");if(rate.count>=8)await hitRateLimit(`ip:${ip}`,"login_block",new Date());const [user]=await db.select().from(users).where(eq(users.email,input.email.toLowerCase())).limit(1);const valid=user&&await compare(input.password,user.passwordHash);if(!valid||user.isBlocked||user.isAdminSuspended){if(user?.role==="super_admin")await db.insert(adminAuditLog).values({adminId:null,action:"admin_login_attempt",targetType:"user",targetId:user.id,details:{email:input.email,success:false},ip,userAgent:request.headers.get("user-agent")});return apiError("Неверный email или пароль",401);}const session=await getSession();Object.assign(session,{userId:user.id,sessionVersion:user.sessionVersion,role:user.role});await session.save();await db.update(users).set({lastSeenAt:new Date()}).where(eq(users.id,user.id));if(user.role==="super_admin")await db.insert(adminAuditLog).values({adminId:user.id,action:"admin_login",targetType:"user",targetId:user.id,details:{success:true},ip});return apiOk({user:{id:user.id,email:user.email,role:user.role,mustChangePassword:user.mustChangePassword}});}catch(error){return apiError(error);}}

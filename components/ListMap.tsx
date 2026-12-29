@@ -1,0 +1,8 @@
+"use client";
+import L from "leaflet";
+import { useEffect,useMemo } from "react";
+import { MapContainer,Marker,Popup,TileLayer,useMap } from "react-leaflet";
+import Link from "next/link";
+export type MapItem={id:number;slug:string;title:string;price:string;lat:number;lng:number;photo:string|null};
+function FitBounds({items}:{items:MapItem[]}){const map=useMap();useEffect(()=>{if(items.length>1)map.fitBounds(L.latLngBounds(items.map((item)=>[item.lat,item.lng])),{padding:[35,35],maxZoom:12});else if(items[0])map.setView([items[0].lat,items[0].lng],12);},[items,map]);return null;}
+export default function ListMap({items}:{items:MapItem[]}){const markers=useMemo(()=>items.map((item)=>({...item,icon:L.divIcon({className:"",html:`<span class="price-marker">${item.price}</span>`,iconSize:[70,26],iconAnchor:[35,13]})})),[items]);if(!items.length)return<div className="map-empty"><div><strong>На карте пока пусто</strong><p>У подходящих объявлений не указаны координаты.</p></div></div>;return<div className="map-box"><MapContainer center={[markers[0].lat,markers[0].lng]} zoom={10} style={{height:"100%",width:"100%"}} scrollWheelZoom><TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/><FitBounds items={items}/>{markers.map((item)=><Marker key={item.id} position={[item.lat,item.lng]} icon={item.icon}><Popup><Link href={`/listing/${item.slug}`} style={{display:"grid",gap:7,minWidth:170}}>{item.photo&&<img src={item.photo} alt="" style={{width:"100%",height:90,objectFit:"cover",borderRadius:7}}/>}<strong>{item.price}</strong><span>{item.title}</span></Link></Popup></Marker>)}</MapContainer></div>}
