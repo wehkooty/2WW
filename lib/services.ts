@@ -1,0 +1,3 @@
+export const SERVICES=["lift7","renew","featured","lift7_featured","verify_call","filter_notify_7d","filter_notify_30d","extra_listing","package_2","package_5","package_10"] as const;
+export type Service=(typeof SERVICES)[number];
+export const SERVICE_LABELS:Record<Service,string>={lift7:"Поднять на 7 дней",renew:"Продлить объявление",featured:"Выделить на 7 дней",lift7_featured:"Поднять + выделить",verify_call:"Проверка звонком",filter_notify_7d:"Оповещения на 7 дней",filter_notify_30d:"Оповещения на 30 дней",extra_listing:"Размещение сверх лимита",package_2:"Пакет ×2",package_5:"Пакет ×5",package_10:"Пакет ×10"};
